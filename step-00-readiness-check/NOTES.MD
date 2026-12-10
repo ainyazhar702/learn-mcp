@@ -1,3 +1,4 @@
+<<<<<<< Updated upstream
 # Step 00: Readiness Check
 
 ## Tool Versions
@@ -29,3 +30,28 @@ I practiced opening PowerShell in my project folder and checking software versio
 
 ### What I will learn next on my own
 I will practice Git, TypeScript, APIs, SQL, secrets management and Claude Projects.
+=======
+# Step 00 – Readiness Check
+
+## Tool Versions
+- Node.js: 24.x
+- npm: 11.x
+- Git: 2.x
+- Wrangler: 4.x
+
+## Readiness Checks
+
+| Check | Passed? | What I read |
+|---|---|---|
+| Git/GitHub | Pending | Git and GitHub basics |
+| Terminal | Pending | Basic terminal commands |
+| TypeScript | Pending | TypeScript fundamentals |
+| HTTP/JSON/APIs | Pending | HTTP, JSON and APIs |
+| SQL Basics | Pending | SQL fundamentals |
+| Secrets | Pending | Environment variables and secrets |
+| Claude | Pending | Claude setup and usage |
+
+## Reflection
+
+I completed the Step 00 readiness check. I reviewed the required topics and learned about Git, GitHub, terminal commands, TypeScript, APIs, SQL, secrets, and Claude. I will continue practicing to improve my skills.
+>>>>>>> Stashed changes
