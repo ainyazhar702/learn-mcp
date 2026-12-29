@@ -1,6 +1,49 @@
-## step-01-hello-world 
+# Step 01: Hello World: A Minimal Remote MCP Server on Cloudflare
 
-and can't be reached from claude.ai on the web or from ChatGPT. A remote server can, so it can serve paying clients.
+Build and deploy the smallest useful remote MCP server: two small tools, written in TypeScript, running on Cloudflare Workers, and connected to Claude and ChatGPT.
+
+> 🏬 **Stockroom's ask:** Meet your client. Throughout this bootcamp you work for **Stockroom**, a fictional startup that sells AI-native back-office software to small distributors and retailers, as its Forward Deployed Engineer (see [Your client: Stockroom](../README.md#your-client-stockroom)). Its first ask is small: Stockroom wants proof that its customers can reach a server of yours from Claude and ChatGPT before it pays for anything bigger. A live `/mcp` URL with two working tools is that proof.
+
+> 🎓 **In a class?** This step is part of **class 1 of 15**, with step 00. Open the [class 1 workspace](../docs/classes/class-01.md) for the day's plan and prompts. In class: instructions 1 to 7, as far as connecting in Claude. At home: the ChatGPT half of instruction 7, the screenshots, instruction 8. Studying on your own, or in the hackathon? Follow the step as written and submit once at the end ([semester edition](../docs/semester-edition.md)).
+
+## Learn first
+
+This bootcamp is the hands-on companion to [The AI Agent Factory](https://agentfactory.panaversity.org/). Study these lessons from the book **before** you start building this step:
+
+- [12.1 From a chat to a coding agent](https://agentfactory.panaversity.org/building-ai-workers/agentic-coding/from-chat-to-coding-agent/). How to drive Claude Code to build the server.
+- [14.7 JSON and REST APIs](https://agentfactory.panaversity.org/building-ai-workers/structuring-programs/json-and-rest-apis/). MCP is JSON over HTTP, so you'll read a lot of requests and responses.
+- [17.1 How does an AI app ask a connector for help?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/mcp-in-one-picture/). Client, server, tool call and reply in one diagram.
+- [Field guide F1, Cloudflare from zero](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/field-guide-connectors/#f1-cloudflare-from-zero-and-running-the-servers-on-your-computer). What a Worker is and how to run one locally.
+- [Field guide F2, The MCP Inspector](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/field-guide-connectors/#f2-the-mcp-inspector). Test the server before connecting a client.
+
+**Optional reading.** Not required, and it adds nothing to the submission checklist:
+
+- [The AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook) (Louis Claxton, Anthropic, August 2026; one vendor's view of its own products, not a study). It describes six stages, from plan to maintain, each ending in a file people review. Read its **Build** section now: ask Claude for a plan before it writes code, keep a short `CLAUDE.md` ("When Claude makes a mistake twice, the correction goes into CLAUDE.md"), and remember that skills are advice, so a rule that must always hold needs a check that blocks. Your fork already has a `CLAUDE.md` and skills in `.claude/skills/`, and step 17 adds the check that blocks. One difference: the playbook lets Claude work with fewer approvals, but here you approve each command and commit by hand in GitHub Desktop. The article doesn't change what you build.
+
+**Official docs.** Keep these open while you build:
+
+- [MCP specification (2026-07-28)](https://modelcontextprotocol.io/specification/2026-07-28). The protocol itself: hosts, clients, servers and messages.
+- [MCP: Key changes in 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/changelog). Why the protocol is now stateless, and which older features (sessions, the `initialize` handshake, sampling) to ignore when a tutorial still shows them.
+- [MCP: Streamable HTTP transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http). How a remote server talks to clients at `/mcp`.
+- [MCP: Tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools). Tool names, descriptions and input schemas.
+- [MCP Inspector](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector). Testing your server before connecting a client.
+- [Cloudflare CLI: deploy your first Worker](https://developers.cloudflare.com/cf/get-started/first-worker/). Creating, running and deploying a Worker with `cf` and `cloudflare.config.ts`.
+- [Cloudflare CLI: use cf with coding agents](https://developers.cloudflare.com/cf/agents/). Signing in yourself, and how Claude finds the right `cf` command.
+- [Cloudflare Workers: TypeScript](https://developers.cloudflare.com/workers/languages/typescript/). Worker types and `tsconfig.json` (with `cf`, the types come from `cf workers types`).
+- [Cloudflare: Model Context Protocol](https://developers.cloudflare.com/agents/model-context-protocol/). Cloudflare's guide to remote MCP servers.
+- [Cloudflare: MCP handler API (`createMcpHandler`)](https://developers.cloudflare.com/agents/model-context-protocol/apis/handler-api/). The stateless handler this bootcamp uses to serve `/mcp`. (The older `McpAgent` class is deprecated, so don't follow tutorials that use it.)
+- [OpenAI: add a custom MCP server](https://developers.openai.com/api/docs/guides/custom-mcp-server). Connecting your server in ChatGPT Plugins (formerly developer mode) and calling its tools with `@`.
+- [Cloudflare: workers.dev routes](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/). Where your public `/mcp` URL comes from.
+
+## Why this step matters
+
+Everything else in this bootcamp builds on a server that is reachable over the internet. Before adding auth, databases or UI, we want the full loop working end to end: write a tool, deploy it, connect a client, and watch the model call it.
+
+## Why this technology in an MCP server: Cloudflare Workers and Streamable HTTP
+
+- **What it is.** Cloudflare Workers run your TypeScript on Cloudflare's global network. Streamable HTTP is the MCP transport that lets a client talk to a server over an ordinary HTTPS URL, here `/mcp`.
+- **Why an MCP server uses it.** claude.ai, Claude Desktop connectors and ChatGPT all connect to **remote** MCP servers by URL. A remote server is installed once and used by every client and every user, with nothing to install on their computers. Workers give you that URL with no server to manage, start instantly, scale down to zero when idle, and have a free plan, which suits a server that may get ten calls a day or ten thousand.
+- **What it solves.** A local (stdio) server only runs on one person's computer and can't be reached from claude.ai on the web or from ChatGPT. A remote server can, so it can serve paying clients.
 - **Alternatives.** Node.js on a container or VM (Fly.io, Render, Google Cloud Run), or serverless functions on Vercel or AWS Lambda. For tools that must touch a user's own files or apps, a local server packaged as an MCPB bundle. The book and this bootcamp standardize on Cloudflare.
 
 **In the Agent Factory Stack.** Workers and the stateless `createMcpHandler` are the compute layer of the stack: serverless-first, free to start, scaling on their own, with no servers for you to manage. See [The architectural advantage](../docs/agent-factory-stack.md#the-architectural-advantage-serverless-first) in the stack guide.
@@ -39,46 +82,7 @@ A server with a `greet` tool and a second `get_time` tool (so you see the model 
 
 ## Prerequisites
 
-- [Step 00: Are You Ready? Readiness Check](../step-00-readiness-check/), passed or # Step 01: Hello World: A Minimal Remote MCP Server on Cloudflare
-
-Build and deploy the smallest useful remote MCP server: two small tools, written in TypeScript, running on Cloudflare Workers, and connected to Claude and ChatGPT.
-
-> 🏬 **Stockroom's ask:** Meet your client. Throughout this bootcamp you work for **Stockroom**, a fictional startup that sells AI-native back-office software to small distributors and retailers, as its Forward Deployed Engineer (see [Your client: Stockroom](../README.md#your-client-stockroom)). Its first ask is small: Stockroom wants proof that its customers can reach a server of yours from Claude and ChatGPT before it pays for anything bigger. A live `/mcp` URL with two working tools is that proof.
-
-## Learn first
-
-This bootcamp is the hands-on companion to [The AI Agent Factory](https://agentfactory.panaversity.org/). Study these lessons from the book **before** you start building this step:
-
-- [12.1 From a chat to a coding agent](https://agentfactory.panaversity.org/building-ai-workers/agentic-coding/from-chat-to-coding-agent/). How to drive Claude Code to build the server.
-- [14.7 JSON and REST APIs](https://agentfactory.panaversity.org/building-ai-workers/structuring-programs/json-and-rest-apis/). MCP is JSON over HTTP, so you'll read a lot of requests and responses.
-- [17.1 How does an AI app ask a connector for help?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/mcp-in-one-picture/). Client, server, tool call and reply in one diagram.
-- [Field guide F1, Cloudflare from zero](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/field-guide-connectors/#f1-cloudflare-from-zero-and-running-the-servers-on-your-computer). What a Worker is and how to run one locally.
-- [Field guide F2, The MCP Inspector](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/field-guide-connectors/#f2-the-mcp-inspector). Test the server before connecting a client.
-
-**Official docs.** Keep these open while you build:
-
-- [MCP specification (2026-07-28)](https://modelcontextprotocol.io/specification/2026-07-28). The protocol itself: hosts, clients, servers and messages.
-- [MCP: Key changes in 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/changelog). Why the protocol is now stateless, and which older features (sessions, the `initialize` handshake, sampling) to ignore when a tutorial still shows them.
-- [MCP: Streamable HTTP transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http). How a remote server talks to clients at `/mcp`.
-- [MCP: Tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools). Tool names, descriptions and input schemas.
-- [MCP Inspector](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector). Testing your server before connecting a client.
-- [Cloudflare CLI: deploy your first Worker](https://developers.cloudflare.com/cf/get-started/first-worker/). Creating, running and deploying a Worker with `cf` and `cloudflare.config.ts`.
-- [Cloudflare CLI: use cf with coding agents](https://developers.cloudflare.com/cf/agents/). Signing in yourself, and how Claude finds the right `cf` command.
-- [Cloudflare Workers: TypeScript](https://developers.cloudflare.com/workers/languages/typescript/). Worker types and `tsconfig.json` (with `cf`, the types come from `cf workers types`).
-- [Cloudflare: Model Context Protocol](https://developers.cloudflare.com/agents/model-context-protocol/). Cloudflare's guide to remote MCP servers.
-- [Cloudflare: MCP handler API (`createMcpHandler`)](https://developers.cloudflare.com/agents/model-context-protocol/apis/handler-api/). The stateless handler this bootcamp uses to serve `/mcp`. (The older `McpAgent` class is deprecated, so don't follow tutorials that use it.)
-- [OpenAI: add a custom MCP server](https://developers.openai.com/api/docs/guides/custom-mcp-server). Connecting your server in ChatGPT Plugins (formerly developer mode) and calling its tools with `@`.
-- [Cloudflare: workers.dev routes](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/). Where your public `/mcp` URL comes from.
-
-## Why this step matters
-
-Everything else in this bootcamp builds on a server that is reachable over the internet. Before adding auth, databases or UI, we want the full loop working end to end: write a tool, deploy it, connect a client, and watch the model call it.
-
-## Why this technology in an MCP server: Cloudflare Workers and Streamable HTTP
-
-- **What it is.** Cloudflare Workers run your TypeScript on Cloudflare's global network. Streamable HTTP is the MCP transport that lets a client talk to a server over an ordinary HTTPS URL, here `/mcp`.
-- **Why an MCP server uses it.** claude.ai, Claude Desktop connectors and ChatGPT all connect to **remote** MCP servers by URL. A remote server is installed once and used by every client and every user, with nothing to install on their computers. Workers give you that URL with no server to manage, start instantly, scale down to zero when idle, and have a free plan, which suits a server that may get ten calls a day or ten thousand.
-- **What it solves.** A local (stdio) server only runs on one person's computer tested out
+- [Step 00: Are You Ready? Readiness Check](../step-00-readiness-check/), passed or tested out
 - The tools and accounts listed in the [main README](../README.md#prerequisites)
 
 ## Build it with Claude Code
@@ -146,7 +150,7 @@ Review the code for anything unclear or unnecessary. Then write a short NOTES.md
 
 ## Practice questions
 
-> 📝 **Practice in the CCDV-F 1.1 style.** Fifteen scenario questions, written like the exam's: each has four options and one right answer. Answer them on your own, without AI and without your code open, in about two minutes each. Write your answers on one line in this step's `NOTES.md` (for example `Practice: 1 B, 2 D, 3 A, …`) before you open the answers, then mark them. They were written for this bootcamp, so they are not the exam's own questions, and they aren't graded: they add nothing to this step's submission checklist. If you miss one, read the book section its answer names. [Step 22](../step-22-know-the-exam/) brings your scores together by exam domain.
+> 📝 **Practice in the CCDV-F 1.1 style.** Fifteen scenario questions, written like the exam's: each has four options and one right answer. Answer them on your own, without AI and without your code open, in about two minutes each. Write your answers on one line in this step's `NOTES.md` (for example `Practice: 1 B, 2 D, 3 A, …`) before you open the answers, then mark them. They were written for this bootcamp, so they are not the exam's own questions, and they aren't graded: they add nothing to this step's submission checklist. If you miss one, read the book section its answer names. [Step 22](../step-22-know-the-exam/) brings your scores together by exam domain. Once you have answered on your own, you can also practise with the [practice-questions skill](../docs/practice-questions.md): ask it for `practice questions for step 1` and it asks one question at a time, marks your answer from the key and explains it, offers this step's book quiz questions, and can write new questions on the step's topics. In a class, practice questions are home work.
 
 **1.** A developer builds a remote MCP server on Cloudflare Workers with `createMcpHandler`. The handler is created once at module level, as it should be. To save time, they also create one `McpServer` at module level and register the tools there, instead of building a fresh server inside the handler's factory for each request. Under load tests with many concurrent users, some responses contain another user's greeting. What is the cause? *Choose one.*
 
